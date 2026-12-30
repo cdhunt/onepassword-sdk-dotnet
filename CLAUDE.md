@@ -18,6 +18,7 @@ Things that are easy to break:
 - **No packages.** The library must load in Windows PowerShell 5.1, where dependencies such as System.Text.Json cause conflicts. `Json.cs` replaces them.
 - **Unknown data.** `UpdateItem` replaces the whole item. Models are views of the original JSON, so never copy an item property by property.
 - **Secrets.** Do not put values in `ToString` or in messages of exceptions.
+- **Ended sessions.** After a lock, the app sends the text `invalid client id` instead of the error name that the Go SDK checks. `IsSessionEnded` knows both.
 - **Honest identification.** The client says that it is .NET. Do not send the name of an official SDK.
 - **Free the response** with the function of the library, and with the capacity that it returned.
 

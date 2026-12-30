@@ -108,13 +108,32 @@ public class ClientTests
         Assert.Contains(expected, transport.Requests[1].Payload);
     }
 
-    [Fact]
-    public void Connects_again_if_the_session_expired()
+    [Theory]
+    [InlineData("""{"name":"DesktopSessionExpired","message":"m"}""")]
+    [InlineData("""{"name":"Other","message":"invalid client id"}""")]
+    [InlineData("invalid client id")]
+    public void Connects_again_if_the_session_ended(string error)
     {
-        var client = Connect((false, """{"name":"DesktopSessionExpired","message":"m"}"""), (true, "7"), (true, "[]"));
+        var client = Connect((false, error), (true, "7"), (true, "[]"));
         Assert.Empty(client.ListVaults());
         Assert.Equal(new[] { "init_client", "invoke", "init_client", "invoke" }, transport.Requests.Select(request => request.Kind));
         Assert.Contains("\"clientId\":7", transport.Requests[3].Payload);
+    }
+
+    [Fact]
+    public void Sends_a_change_again_unchanged_after_connecting_again()
+    {
+        var client = Connect((true, ItemJson), (false, "invalid client id"), (true, "7"), (true, ItemJson));
+        client.UpdateItem(client.GetItem("v1", "i1"));
+        Assert.Equal(transport.Requests[2].Payload.Replace("18446744073709551615", "7"), transport.Requests[4].Payload);
+    }
+
+    [Fact]
+    public void Does_not_connect_again_after_another_error()
+    {
+        var client = Connect((false, "Denied authorization"));
+        Assert.Throws<OnePasswordException>(() => client.ListVaults());
+        Assert.Equal(2, transport.Requests.Count);
     }
 
     [Fact]

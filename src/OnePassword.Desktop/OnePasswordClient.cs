@@ -140,15 +140,19 @@ public sealed class OnePasswordClient : IDisposable
             if (disposed) throw new ObjectDisposedException(nameof(OnePasswordClient));
             string response;
             try { response = SendInvocation(method, parameters); }
-            catch (OnePasswordException error) when (error.ErrorName == "DesktopSessionExpired")
+            catch (OnePasswordException error) when (IsSessionEnded(error))
             {
-                // The app was locked since the last call. It did not run this one, so a second attempt is safe.
+                // The app does not know this session, so it did not run the call. A second attempt is safe, also for a change.
                 Connect();
                 response = SendInvocation(method, parameters);
             }
             return response.Length == 0 ? null : Json.Parse(response);
         }
     }
+
+    // The Go SDK checks only the name. After the app was locked, it sends this text without a name instead.
+    private static bool IsSessionEnded(OnePasswordException error) =>
+        error.ErrorName == "DesktopSessionExpired" || error.Message.IndexOf("invalid client id", StringComparison.OrdinalIgnoreCase) >= 0;
 
     private string SendInvocation(string method, Dictionary<string, object?> parameters) => Send("invoke", Json.Write(new Dictionary<string, object?>
     {
