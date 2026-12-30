@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 
 namespace OnePassword.Desktop.Tests;
@@ -55,6 +56,18 @@ public class IntegrationTests
         }
         finally { client.DeleteItem(vault.Id, item.Id); }
         Assert.DoesNotContain(client.ListItems(vault.Id, includeArchived: true), overview => overview.Id == item.Id);
+    }
+
+    [IntegrationFact]
+    public void Connects_again_if_the_app_does_not_know_the_session()
+    {
+        using var client = new OnePasswordClient(Account!, "OnePassword.Desktop tests", "0.1.0");
+        // Locking the app has the same effect, but a test cannot do that
+        var session = typeof(OnePasswordClient).GetField("clientId", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        const long unknown = 123456789;
+        session.SetValue(client, unknown);
+        Assert.NotEmpty(client.ListVaults());
+        Assert.NotEqual<object?>(unknown, session.GetValue(client));
     }
 
     [IntegrationFact]

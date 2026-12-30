@@ -30,6 +30,7 @@ client.ArchiveItem(vault.Id, item.Id);
 ```
 
 - The app asks the user to allow each program. The methods wait for the answer.
+- Locking the app ends the session. The next call connects again, and the app can ask again.
 - Open one client at a time. The app can deny a request while it shows a prompt for another one.
 - `OnePasswordException` has the reason if 1Password rejects a call. `DesktopAppException` means that the app cannot be reached.
 - `UpdateItem` sends back all data that it got, also data that this library does not know.
