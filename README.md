@@ -54,6 +54,13 @@ dotnet test -f net10.0 test/OnePassword.Desktop.Tests
 dotnet test -f net48 test/OnePassword.Desktop.Tests
 ```
 
+## Release
+
+1. Change `Version` in `src/OnePassword.Desktop/OnePassword.Desktop.csproj`, and push it to `main`.
+2. Publish a GitHub release with the tag `v` and the same version, for example `v0.1.0`.
+
+The `publish.yml` workflow tests the package and pushes it to nuget.org. It uses [trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing), so there is no API key to store.
+
 ## License
 
 [MIT](LICENSE). The [1Password API Terms of Service](https://1password.com/legal/api-sdk-terms-of-service) apply to the use of 1Password.
