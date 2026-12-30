@@ -1,0 +1,59 @@
+# OnePassword.Desktop
+
+An unofficial .NET client for [1Password](https://1password.com/). It signs in with the 1Password desktop app, so your program never sees the account password. 1Password does not make or support this project.
+
+It uses the same protocol as the official [onepassword-sdk-go](https://github.com/1Password/onepassword-sdk-go), which is also at an early version. An update of the app can break it.
+
+## Requirements
+
+- Version 8 of the 1Password desktop app, running, with **Settings > Developer > Integrate with other apps** turned on.
+- .NET Framework 4.7.2 or later, or a current version of .NET. The library has no dependencies, and also works in Windows PowerShell 5.1.
+
+It is tested on Windows. The code for Linux and macOS is not tested yet.
+
+## Use it
+
+```csharp
+using OnePassword.Desktop;
+
+// The name of the account, as the sidebar of the app shows it, or its ID
+using var client = new OnePasswordClient("My Account", "My Program", "1.0.0");
+var vault = client.ListVaults().Single(v => v.Title == "Private");
+
+var item = client.CreateItem(vault.Id, ItemCategory.Login, "Example",
+    new ItemField("username", "me"),
+    new ItemField("password", "secret", ItemFieldType.Concealed));
+
+item.SetField("password", "changed", ItemFieldType.Concealed);
+client.UpdateItem(item);
+client.ArchiveItem(vault.Id, item.Id);
+```
+
+- The app asks the user to allow each program. The methods wait for the answer.
+- Open one client at a time. The app can deny a request while it shows a prompt for another one.
+- `OnePasswordException` has the reason if 1Password rejects a call. `DesktopAppException` means that the app cannot be reached.
+- `UpdateItem` sends back all data that it got, also data that this library does not know.
+
+> [!WARNING]
+> The 1Password SDKs do not support passkeys, and it is not known what `UpdateItem` does to an item that has one. Do not update such items.
+
+Not included: service accounts, files, sharing, groups and environments.
+
+## Build
+
+```powershell
+dotnet test
+```
+
+This needs the .NET 10 SDK. The integration tests create and delete an item in a real vault. They are skipped unless you set these variables. Run one framework at a time, because each run needs its own approval:
+
+```powershell
+$env:OP_TEST_VAULT = 'DevTest'
+$env:OP_TEST_ACCOUNT_NAME = 'My Account'
+dotnet test -f net10.0 test/OnePassword.Desktop.Tests
+dotnet test -f net48 test/OnePassword.Desktop.Tests
+```
+
+## License
+
+[MIT](LICENSE). The [1Password API Terms of Service](https://1password.com/legal/api-sdk-terms-of-service) apply to the use of 1Password.
