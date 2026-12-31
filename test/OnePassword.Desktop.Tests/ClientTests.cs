@@ -99,6 +99,65 @@ public class ClientTests
         Assert.DoesNotContain("\"sectionId\":null", transport.Requests[1].Payload);
     }
 
+    [Fact]
+    public void Creates_an_item_with_notes_tags_and_websites()
+    {
+        var item = new NewItem(ItemCategory.Login, "T") { Notes = "one\ntwo", Tags = { "a", "b" }, Urls = { "https://a.example" } };
+        Connect((true, ItemJson)).CreateItem("v1", item);
+        Assert.Contains("""
+            "notes":"one\u000atwo","tags":["a","b"],"websites":[{"url":"https://a.example","label":"website","autofillBehavior":"AnywhereOnWebsite"}]
+            """, transport.Requests[1].Payload);
+    }
+
+    [Fact]
+    public void Leaves_out_notes_tags_and_websites_that_a_new_item_does_not_have()
+    {
+        Connect((true, ItemJson)).CreateItem("v1", new NewItem(ItemCategory.Login, "T"));
+        Assert.DoesNotContain("notes", transport.Requests[1].Payload);
+        Assert.DoesNotContain("tags", transport.Requests[1].Payload);
+        Assert.DoesNotContain("websites", transport.Requests[1].Payload);
+    }
+
+    [Fact]
+    public void Changes_notes_and_tags()
+    {
+        var client = Connect((true, ItemJson), (true, ItemJson));
+        var item = client.GetItem("v1", "i1");
+        Assert.Equal("", item.Notes);
+        item.Notes = "new";
+        item.SetTags("a", "b");
+        item.SetTags("c");
+        Assert.Equal(new[] { "c" }, item.Tags);
+        client.UpdateItem(item);
+        Assert.Contains("""
+            "notes":"new","tags":["c"]
+            """, transport.Requests[2].Payload);
+    }
+
+    [Fact]
+    public void Keeps_the_settings_of_a_website_that_stays()
+    {
+        const string site = """{"url":"https://a.example","label":"sign-in","autofillBehavior":"Never"}""";
+        var client = Connect((true, """{"id":"i1","websites":[""" + site + "]}"), (true, ItemJson));
+        var item = client.GetItem("v1", "i1");
+        item.SetUrls("https://b.example", "https://a.example");
+        Assert.Equal(new[] { "https://b.example", "https://a.example" }, item.Urls);
+        client.UpdateItem(item);
+        Assert.Contains("\"autofillBehavior\":\"AnywhereOnWebsite\"}," + site + "]", transport.Requests[2].Payload);
+    }
+
+    [Fact]
+    public void Adds_a_section_only_once()
+    {
+        var client = Connect((true, ItemJson), (true, ItemJson));
+        var item = client.GetItem("v1", "i1");
+        item.AddField(new ItemField("a", "1", sectionId: "s"));
+        item.AddField(new ItemField("b", "2", sectionId: "s"));
+        Assert.Equal("2", item.GetField("b")!.Value);
+        client.UpdateItem(item);
+        Assert.Contains("\"sections\":[{\"id\":\"s\",\"title\":\"s\"}]", transport.Requests[2].Payload);
+    }
+
     [Theory]
     [InlineData(false, "\"archived\":false")]
     [InlineData(true, "\"archived\":true")]

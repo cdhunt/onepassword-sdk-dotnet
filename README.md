@@ -29,6 +29,24 @@ client.UpdateItem(item);
 client.ArchiveItem(vault.Id, item.Id);
 ```
 
+An item can also have notes, tags, websites and custom fields. A custom field needs a section:
+
+```csharp
+var item = client.CreateItem(vault.Id, new NewItem(ItemCategory.Login, "Server")
+{
+    Notes = "Main server",
+    Tags = { "work" },
+    Urls = { "https://example.org" },
+    Fields = { new ItemField("Host", "db01", sectionId: "Details") },
+});
+
+item.Notes = "Old server";
+item.SetTags("work", "old");         // replaces all tags
+item.SetUrls("https://example.com"); // replaces all websites
+item.AddField(new ItemField("Port", "5432", sectionId: "Details"));
+client.UpdateItem(item);
+```
+
 - The app asks the user to allow each program. The methods wait for the answer.
 - Locking the app ends the session. The next call connects again, and the app can ask again.
 - Open one client at a time. The app can deny a request while it shows a prompt for another one.

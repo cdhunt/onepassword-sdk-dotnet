@@ -59,6 +59,53 @@ public class IntegrationTests
     }
 
     [IntegrationFact]
+    public void Stores_and_changes_notes_tags_websites_and_text_fields()
+    {
+        using var client = new OnePasswordClient(Account!, "OnePassword.Desktop tests", "0.1.0");
+        var vault = client.ListVaults().Single(candidate => candidate.Title == VaultName || candidate.Id == VaultName);
+        foreach (var category in new[] { ItemCategory.Login, ItemCategory.Password })
+        {
+            var item = client.CreateItem(vault.Id, new NewItem(category, "sdk test " + Guid.NewGuid().ToString("n"))
+            {
+                Notes = "one\ntwo",
+                Tags = { "work", "db" },
+                Urls = { "https://one.example", "https://two.example" },
+                Fields = { new ItemField("password", "secret", ItemFieldType.Concealed), new ItemField("Host", "db01", sectionId: "details") },
+            });
+            try
+            {
+                var read = client.GetItem(vault.Id, item.Id);
+                Assert.Equal("one\ntwo", read.Notes);
+                Assert.Equal(new[] { "db", "work" }, read.Tags.OrderBy(tag => tag));
+                Assert.Equal(new[] { "https://one.example", "https://two.example" }, read.Urls);
+                Assert.Equal("db01", read.Fields.Single(field => field.Title == "Host").Value);
+
+                read.Notes = "changed";
+                read.SetTags("new");
+                read.SetUrls("https://two.example");
+                read.AddField(new ItemField("Port", "5432", sectionId: "more"));
+                client.UpdateItem(read);
+                var changed = client.GetItem(vault.Id, item.Id);
+                Assert.Equal("changed", changed.Notes);
+                Assert.Equal(new[] { "new" }, changed.Tags);
+                Assert.Equal(new[] { "https://two.example" }, changed.Urls);
+                Assert.Equal("5432", changed.Fields.Single(field => field.Title == "Port").Value);
+                Assert.Equal("secret", changed.GetField("password")!.Value);
+
+                changed.Notes = "";
+                changed.SetTags();
+                changed.SetUrls();
+                client.UpdateItem(changed);
+                var empty = client.GetItem(vault.Id, item.Id);
+                Assert.Equal("", empty.Notes);
+                Assert.Empty(empty.Tags);
+                Assert.Empty(empty.Urls);
+            }
+            finally { client.DeleteItem(vault.Id, item.Id); }
+        }
+    }
+
+    [IntegrationFact]
     public void Connects_again_if_the_app_does_not_know_the_session()
     {
         using var client = new OnePasswordClient(Account!, "OnePassword.Desktop tests", "0.1.0");
