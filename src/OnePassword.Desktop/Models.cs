@@ -71,6 +71,27 @@ public sealed class Item : ItemOverview
     /// <summary>The version. It increases with each change.</summary>
     public long Version => GetNumber("version");
 
+    /// <summary>The notes, or an empty string.</summary>
+    public string Notes
+    {
+        get => GetString("notes");
+        set => Data["notes"] = value;
+    }
+
+    /// <summary>Replaces all tags. Without tags, it removes them.</summary>
+    public void SetTags(params string[] tags) => Data["tags"] = tags.Cast<object?>().ToList();
+
+    /// <summary>Replaces the addresses of the websites. An address that the item already has keeps its settings.</summary>
+    public void SetUrls(params string[] urls)
+    {
+        var existing = GetList("websites").OfType<Dictionary<string, object?>>().ToList();
+        Data["websites"] = urls.Select(url =>
+            (object?)(existing.FirstOrDefault(site => site.TryGetValue("url", out var value) && value as string == url) ?? NewWebsite(url))).ToList();
+    }
+
+    internal static Dictionary<string, object?> NewWebsite(string url) =>
+        new() { ["url"] = url, ["label"] = "website", ["autofillBehavior"] = "AnywhereOnWebsite" };
+
     /// <summary>The fields. Change a value and call UpdateItem to store it.</summary>
     public IReadOnlyList<ItemField> Fields => GetList("fields").OfType<Dictionary<string, object?>>().Select(data => new ItemField(data)).ToList();
 
@@ -84,6 +105,50 @@ public sealed class Item : ItemOverview
         if (field != null) field.Value = value;
         else GetList("fields").Add(new ItemField(id, value, fieldType).Data);
     }
+
+    /// <summary>Adds a field, and its section if the item does not have it.</summary>
+    public void AddField(ItemField field)
+    {
+        var id = field.SectionId;
+        var sections = GetList("sections");
+        if (id.Length > 0 && !sections.OfType<Dictionary<string, object?>>().Any(section => section.TryGetValue("id", out var value) && value as string == id))
+            sections.Add(new Dictionary<string, object?> { ["id"] = id, ["title"] = id });
+        GetList("fields").Add(field.Data);
+    }
+}
+
+/// <summary>The content of an item that does not exist yet.</summary>
+public sealed class NewItem
+{
+    /// <summary>Starts an item.</summary>
+    /// <param name="category">The category, such as <see cref="ItemCategory.Login"/>.</param>
+    /// <param name="title">The name of the item.</param>
+    public NewItem(string category, string title)
+    {
+        Category = category;
+        Title = title;
+    }
+
+    /// <summary>The category, such as Login. See <see cref="ItemCategory"/>.</summary>
+    public string Category { get; }
+
+    /// <summary>The name of the item.</summary>
+    public string Title { get; }
+
+    /// <summary>The notes.</summary>
+    public string? Notes { get; set; }
+
+    /// <summary>The tags.</summary>
+    public IList<string> Tags { get; } = new List<string>();
+
+    /// <summary>The addresses of the websites. 1Password uses them for logins and passwords.</summary>
+    public IList<string> Urls { get; } = new List<string>();
+
+    /// <summary>The fields.</summary>
+    public IList<ItemField> Fields { get; } = new List<ItemField>();
+
+    /// <inheritdoc/>
+    public override string ToString() => Title;
 }
 
 /// <summary>A field of an item.</summary>

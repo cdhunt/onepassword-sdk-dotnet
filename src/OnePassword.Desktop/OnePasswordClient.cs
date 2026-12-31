@@ -86,19 +86,31 @@ public sealed class OnePasswordClient : IDisposable
     /// <param name="fields">The fields. The section of a field is created if it has one.</param>
     public Item CreateItem(string vaultId, string category, string title, params ItemField[] fields)
     {
-        var sections = fields.Where(field => field.Data.ContainsKey("sectionId")).Select(field => field.SectionId).Distinct()
+        var item = new NewItem(category, title);
+        foreach (var field in fields) item.Fields.Add(field);
+        return CreateItem(vaultId, item);
+    }
+
+    /// <summary>Creates an item that can also have notes, tags and websites.</summary>
+    /// <param name="vaultId">The ID of the vault.</param>
+    /// <param name="item">The content of the item. The section of a field is created if it has one.</param>
+    public Item CreateItem(string vaultId, NewItem item)
+    {
+        var sections = item.Fields.Where(field => field.Data.ContainsKey("sectionId")).Select(field => field.SectionId).Distinct()
             .Select(id => new Dictionary<string, object?> { ["id"] = id, ["title"] = id });
-        return ToItem(Invoke("ItemsCreate", new()
+        var parameters = new Dictionary<string, object?>
         {
-            ["params"] = new Dictionary<string, object?>
-            {
-                ["vaultId"] = vaultId,
-                ["category"] = category,
-                ["title"] = title,
-                ["fields"] = fields.Select(field => field.Data),
-                ["sections"] = sections,
-            },
-        }));
+            ["vaultId"] = vaultId,
+            ["category"] = item.Category,
+            ["title"] = item.Title,
+            ["fields"] = item.Fields.Select(field => field.Data),
+            ["sections"] = sections,
+        };
+        // Like the Go SDK, leave out what the item does not have
+        if (!string.IsNullOrEmpty(item.Notes)) parameters["notes"] = item.Notes;
+        if (item.Tags.Count > 0) parameters["tags"] = item.Tags;
+        if (item.Urls.Count > 0) parameters["websites"] = item.Urls.Select(Item.NewWebsite);
+        return ToItem(Invoke("ItemsCreate", new() { ["params"] = parameters }));
     }
 
     /// <summary>Stores a changed item, and returns its new version.</summary>
